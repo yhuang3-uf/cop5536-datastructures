@@ -1,6 +1,9 @@
 """
 Radix Priority Search Trees
+
+Requires Python 3.9 or newer
 """
+from __future__ import annotations
 
 import dataclasses
 import functools
@@ -104,6 +107,13 @@ class RpstNode:
     """The left child of this `RpstNode`"""
     right_child: typing.Optional[RpstNode] = None
     """The right child of this `RpstNode`"""
+
+    def copy_value(self) -> RpstNode:
+        """
+        Copies this `RpstNode`. Copies `Rpst.pair` only - the left child and
+        right child are set to empty in the returned node.
+        """
+        return RpstNode(self.pair)
 
     def __repr__(self) -> str:
         return f"RpstNode(pair={repr(self.pair)})"
@@ -269,42 +279,154 @@ class Rpst:
         """
         Removes and returns the given pair from the RPST, if it exists.
 
-        **Note:** Not implemeneted yet.
-
         :param pair: The pair to remove from the RPST.
         :raises KeyError: If the given pair does not exist.
         """
-        # TODO Implement remove()
-        raise NotImplementedError("remove() not implemeneted yet")
+        # Try to remove, raise KeyError if not exists
+        node_to_remove_parent: typing.Optional[RpstNode]
+        node_to_remove: RpstNode
+        node_to_remove_parent, node_to_remove = self.search_node(pair)
+        pair_to_return: OrderedPair = node_to_remove.pair
+        node_to_remove_is_right_child: bool = False
+        """If True, we are the right child of parent. Otherwise, we are left"""
+        while True:
+            if node_to_remove_parent is not None:
+                if node_to_remove_parent.right_child is not None:
+                    if node_to_remove_parent.right_child.pair.x == node_to_remove.pair.x:
+                        node_to_remove_is_right_child = True
+            node_to_remove_left_child: typing.Optional[RpstNode] = \
+                    node_to_remove.left_child
+            node_to_remove_right_child: typing.Optional[RpstNode] = \
+                    node_to_remove.right_child
+            if node_to_remove_left_child is not None and \
+                    node_to_remove_right_child is not None:
+                if node_to_remove_left_child.pair.y < node_to_remove_right_child.pair.y:
+                    # Promote the left child
+                    if node_to_remove_parent is None:
+                        self.root = node_to_remove_left_child.copy_value()
+                        self.root.left_child = node_to_remove_left_child
+                        self.root.right_child = node_to_remove_right_child
+                        node_to_remove_parent = self.root
+                    elif node_to_remove_is_right_child:
+                        node_to_remove_parent.right_child = node_to_remove_left_child.copy_value()
+                        node_to_remove_parent.right_child.left_child = node_to_remove_left_child
+                        node_to_remove_parent.right_child.right_child = node_to_remove_right_child
+                        node_to_remove_parent = node_to_remove_right_child
+                    else:
+                        node_to_remove_parent.left_child = node_to_remove_left_child.copy_value()
+                        node_to_remove_parent.left_child.left_child = node_to_remove_left_child
+                        node_to_remove_parent.left_child.right_child = node_to_remove_right_child
+                        node_to_remove_parent = node_to_remove_left_child
+                    node_to_remove = node_to_remove_left_child
+                else:
+                    # Promote the right child
+                    if node_to_remove_parent is None:
+                        self.root = node_to_remove_right_child.copy_value()
+                        self.root.left_child = node_to_remove_left_child
+                        self.root.right_child = node_to_remove_right_child
+                        node_to_remove_parent = self.root
+                    elif node_to_remove_is_right_child:
+                        node_to_remove_parent.right_child = node_to_remove_right_child.copy_value()
+                        node_to_remove_parent.right_child.left_child = node_to_remove_left_child
+                        node_to_remove_parent.right_child.right_child = node_to_remove_right_child
+                        node_to_remove_parent = node_to_remove_right_child
+                    else:
+                        node_to_remove_parent.left_child = node_to_remove_right_child.copy_value()
+                        node_to_remove_parent.left_child.left_child = node_to_remove_left_child
+                        node_to_remove_parent.left_child.right_child = node_to_remove_right_child
+                        node_to_remove_parent = node_to_remove_left_child
+                    node_to_remove = node_to_remove_right_child
+            elif node_to_remove_left_child is not None:
+                # Only the left child is not None.
+                if node_to_remove_parent is None:
+                    self.root = node_to_remove_left_child
+                elif node_to_remove_is_right_child:
+                    node_to_remove_parent.right_child = node_to_remove_left_child
+                else:
+                    node_to_remove_parent.left_child = node_to_remove_left_child
+                break
+            elif node_to_remove_right_child is not None:
+                # Only the right child is not None
+                if node_to_remove_parent is None:
+                    self.root = node_to_remove_right_child
+                elif node_to_remove_is_right_child:
+                    node_to_remove_parent.right_child = node_to_remove_right_child
+                else:
+                    node_to_remove_parent.left_child = node_to_remove_right_child
+                break
+            else:
+                # Both children are None
+                if node_to_remove_parent is None:
+                    self.root = None
+                elif node_to_remove_is_right_child:
+                    node_to_remove_parent.right_child = None
+                else:
+                    node_to_remove_parent.left_child = None
+                break
 
-    def search_node(self, query_pair: OrderedPair) -> RpstNode:
+        return pair_to_return
+
+    def search_node(self, query_pair: OrderedPair) -> \
+            tuple[typing.Optional[RpstNode], RpstNode]:
         """
         Searches for the node containing the given ordered pair.
 
         :param query_pair: The pair to search through the tree with.
-        :return: The matching `RpstNode` 
+        :return: Pair of `(matching_node_parent, matching_node)`. 
+        `matching_node_parent` is `None` if `RpstNode` is the root.
         :raises KeyError: If the matching node was not found in the free.
         """
+        parent_node: typing.Optional[RpstNode] = None
         current_node: typing.Optional[RpstNode] = self.root
         current_interval: Interval = Interval(0, self.x_limit)
         while current_node is not None:
             if current_node.pair == query_pair:
                 # We found our node!
-                return current_node
+                return (parent_node, current_node)
             if query_pair.y < current_node.pair.y:
                 # Not in the tree, we are done.
                 break
             if query_pair.x < current_interval.midpoint():
                 # Go left
                 current_interval = current_interval.left_half()
+                parent_node = current_node
                 current_node = current_node.left_child
             else:
                 # Go right
                 current_interval = current_interval.right_half()
+                parent_node = current_node
                 current_node = current_node.right_child
 
         # We fell off the tree without finding a suitable node.
         raise KeyError(query_pair)
+
+    def traverse_str(self) -> str:
+        """
+        Gets a string representing the inorder traversal for this RPST.
+        """
+        current_row_nodes: list[typing.Optional[RpstNode]] = [self.root]
+        next_row_nodes: list[typing.Optional[RpstNode]] = []
+        output_str: str = ""
+        while True:
+            all_nodes_none: bool = True
+            current_row_node: typing.Optional[RpstNode]
+            for current_row_node in current_row_nodes:
+                if current_row_node is None:
+                    output_str += "NULL|"
+                    next_row_nodes.extend((None, None))
+                else:
+                    all_nodes_none = False
+                    output_str += str(current_row_node.pair) + '|'
+                    next_row_nodes.extend((
+                        current_row_node.left_child,
+                        current_row_node.right_child,
+                    ))
+            current_row_nodes = next_row_nodes.copy()
+            next_row_nodes.clear()
+            output_str += "\n"
+            if all_nodes_none:
+                break
+        return output_str
 
     def __contains__(self, pair) -> bool:
         return self.contains(pair)

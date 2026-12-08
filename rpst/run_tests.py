@@ -40,6 +40,22 @@ class TestRpstBasic(unittest.TestCase):
         self.assertTrue(rpst.OrderedPair(2,12) in self.rpst)
         self.assertTrue(rpst.OrderedPair(6,9) in self.rpst)
 
+    def test_remove_root(self) -> None:
+        """
+        Remove the root element
+        """
+        self.rpst.remove(rpst.OrderedPair(7,1))
+        self.assertFalse(rpst.OrderedPair(7,1) in self.rpst)
+        self.assertTrue(rpst.OrderedPair(5,8) in self.rpst)
+
+    def test_remove_nonroot(self) -> None:
+        """
+        Remove an arbitrary non-root element
+        """
+        self.rpst.remove(rpst.OrderedPair(5,8))
+        self.assertFalse(rpst.OrderedPair(5,8) in self.rpst)
+        self.assertTrue(rpst.OrderedPair(7,1) in self.rpst)
+
 def main(argv: list[str]) -> int:
     DOCTEST_FILES: tuple[str, ...] = (
         "rpst.py",
